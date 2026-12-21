@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+# Patient source data is sensitive and should never be committed.
+data/*.xls
+data/*.xlsx
+
+# Local patient-derived manual test cases
+data/cases/manual_10_with_dates/

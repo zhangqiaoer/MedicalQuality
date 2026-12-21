@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "target_id": "M001",
+      "qc_status": "contradicted",
+      "evidence": [
+        {
+          "quote": "既往服用阿莫西林后发生过敏性休克。",
+          "relation": "contradicts"
+        },
+        {
+          "quote": "已执行",
+          "relation": "context"
+        }
+      ],
+      "reason": "明确阿莫西林过敏史与该药已执行记录存在冲突，需要临床复核。",
+      "suggestion": "请由医师及药师核对过敏史与实际给药记录。",
+      "guideline_ids": [],
+      "missing_information": []
+    }
+  ]
+}

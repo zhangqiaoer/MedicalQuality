@@ -1,0 +1,32 @@
+{
+  "target_id": "M001",
+  "entity_type": "medication",
+  "entity": "阿莫西林胶囊",
+  "question": "这条原始用药记录的适应证、用法及患者相关证据是否充分且一致？",
+  "qc_status": "contradicted",
+  "patient_evidence": [
+    {
+      "quote": "既往服用阿莫西林后发生过敏性休克。",
+      "relation": "contradicts",
+      "reason": "",
+      "source_path": "病史信息.过敏史",
+      "localization_status": "matched",
+      "candidate_paths": []
+    },
+    {
+      "quote": "已执行",
+      "relation": "context",
+      "reason": "",
+      "source_path": "用药记录[0].用药状态",
+      "localization_status": "matched",
+      "candidate_paths": []
+    }
+  ],
+  "guideline_evidence": [],
+  "missing_information": [],
+  "assessment_basis": "general_model_knowledge",
+  "provisional": true,
+  "evaluation_scope": "current_encounter",
+  "reason": "明确阿莫西林过敏史与该药已执行记录存在冲突，需要临床复核。",
+  "suggestion": "请由医师及药师核对过敏史与实际给药记录。"
+}
