@@ -4,42 +4,174 @@
 
 系统支持在页面或接口中提交结构化病历（或纯文本病历），自动完成**本地隐私清洗 → 确定性 P0 一致性检查 → 评价目标构建 → 分批并行模型评价 → 原文引用定位核验 → 质控结论输出**，为医生、药师及病案质控人员提供可复核的初步辅助建议。
 
+页面顶部与任务栏可切换五种调试任务：**内容逻辑质控**、**诊断证据质控**、**手术证据质控**、**药品证据质控**与**完整证据质控**；其中“内容逻辑质控”不调用模型，仅执行本地规则检查，其余任务调用后端模型且仅提交已授权病例。
+
 本地入口：启动服务后打开 [Gradio 页面](http://127.0.0.1:7865/) · [Swagger 接口文档](http://127.0.0.1:8010/docs) · [健康检查](http://127.0.0.1:8010/health)。
 
-## 目录
+## 项目目录结构
 
-- [背景与价值](#背景与价值)
-- [核心特性](#核心特性)
-- [数据与隐私说明](#数据与隐私说明)
-- [整体技术架构](#整体技术架构)
-- [质控处理流程](#质控处理流程)
-- [核心模块说明](#核心模块说明)
-- [快速启动](#快速启动)
-- [接口说明与调用示例](#接口说明与调用示例)
-- [输出状态说明](#输出状态说明)
-- [效果说明](#效果说明)
-- [测试](#测试)
-- [引用与声明](#引用与声明)
+```text
+MedicalQuality/
+├── .gitignore                                      忽略密钥、虚拟环境、本地数据、日志、生成产物与系统文件
+├── README.md                                       项目说明、质控流程与运行方法
+├── pyproject.toml                                  项目依赖、pytest 与 hatch 打包配置
+├── uv.lock                                         uv 锁定的依赖版本
+├── .env.example                                    模型服务地址、密钥与外部调用授权开关模板
+├── start_api.sh                                    FastAPI 启动脚本（默认 127.0.0.1:8010）
+├── start_ui.sh                                     Gradio 页面启动脚本（默认 0.0.0.0:7865）
+├── src/clinical_qc/
+│   ├── api.py                                      FastAPI 入口与 6 个质控/检查接口
+│   ├── schemas.py                                  请求、抽取、评价、报告 Pydantic 模型与状态枚举
+│   ├── service.py                                  MedicalRecordQC：清洗、校验、纯文本兼容流程与评价编排
+│   ├── block_qc.py                                 结构化主流程：目标构建、分批并行、引用定位与结果回填
+│   ├── privacy.py                                  本地隐私清洗与最小化策略（字段白名单 + 叙事替换）
+│   ├── consistency.py                              P0 确定性一致性检查（不调用模型、不做医学推断）
+│   ├── structured_adapter.py                       结构化包装解开、source_path 取值与 quote 校验
+│   ├── knowledge.py                                本地规范与药品字典检索（合成规范默认隔离）
+│   ├── llm.py                                      OpenAI 兼容客户端：strict JSON Schema、超时与安全报错
+│   ├── prompts.py                                  结构化主流程提示词（公共规则 + 诊断/手术/药品专用规则）
+│   └── legacy_prompts.py                           纯文本兼容流程提示词（与主流程隔离）
+├── frontend/
+│   ├── gradio_app.py                               Gradio 调试页面（仅通过 HTTP 调用后端）
+│   ├── styles.css                                  页面样式
+│   └── assets/pku-logo.png                         页面徽标
+├── scripts/
+│   ├── clean_model_inputs.py                       复用隐私策略的批量模型输入清洗 CLI
+│   ├── extract_test_cases.py                       从本地源表去标识化抽样（产物仅留本地）
+│   ├── internal_consistency_check.py               与 API 同源的本地 P0 检查 CLI
+│   ├── make_p0_conflict_fixtures.py                生成逐规则 P0 冲突测试副本
+│   ├── verify_p0_conflict_fixtures.py              通过本地 API 验证冲突样例命中
+│   ├── generate_contract_examples.py               生成三类模型请求/响应契约示例（产物默认忽略）
+│   ├── generate_consistency_html.py                生成可读的一致性检查 HTML 报告
+│   └── test_clean_pipeline.py                      10 例样例的清洗与模型载荷审计脚本
+├── tests/
+│   ├── test_*.py                                   pytest 离线回归测试（Mock LLM，共 93 项用例函数）
+│   └── fixtures/
+│       ├── patient_records/records.jsonl           12 条人工编写的合成病历样例
+│       └── guidelines/                             合成规范样例（默认不参与检索）
+└── docs/
+    ├── images/
+    │   ├── ui-overview.png                         页面总览截图
+    │   └── ui-consistency-result.png               内容逻辑质控结果截图
+    ├── model_contract.md                           结构化模型契约与对外响应约定
+    ├── structured_qc_pipeline.md                   沿一次结构化住院病历请求理解质控接口
+    ├── schemas.md                                  当前数据模型与数据流说明
+    ├── schemas_legacy.md                           早期数据模型说明（历史参考）
+    ├── model_input_cleaning.md                     模型输入清洗与审计说明
+    ├── privacy_p0_pipeline.md                      清洗与 P0 一致性接口数据流
+    ├── medication_procedure_schema.md              药品、手术对象与 LLM 输入映射
+    ├── structured_outputs.md                       JSON Schema 请求模式说明
+    └── frontend_debug.md                           前端调试与迁移说明
+```
 
-## 背景与价值
+## 界面预览
 
-在病历质控、病案首页审核与临床合理用药监管场景中，传统人工质控普遍面临以下挑战：
+### 页面总览
 
-- **病历信息分散且表述隐晦**：诊断依据、症状体征、检验检查、病程记录与医嘱分散在不同章节，人工逐项对照耗时且易遗漏。
-- **证据链要求严格**：诊断、手术、用药是否“有据可依”，不仅要看结论本身，还要核对时间顺序、事件状态（已实施/计划/既往）及是否存在矛盾记录。
-- **原文可追溯不可妥协**：质控结论必须能回指到病历中的具体字段与连续原文，不能依赖模型自由生成或改写。
-- **敏感数据合规要求高**：真实病历包含大量身份与机构信息，不能未经清洗与授权直接提交外部模型。
+![页面总览](docs/images/ui-overview.png)
 
-本系统通过**「本地隐私清洗前置 + 确定性规则检查 + 记录块直传分批评价 + 受限 LLM 结构化输出 + 程序引用定位 + 保守降级」**的工程方案，在保证原文可核对与可审计的同时，将模型定位为“初步辅助判断”，所有结论默认标记为 `provisional`，不替代医生、外科医生或药师的临床判断。
+左侧为病例输入区（任务选择、样例加载、病例关联号与结构化病历 JSON 编辑），右侧为质控结果区（执行状态、统计指标及内部一致性 / 临床评价 / 诊断质控 / 手术质控 / 药品质控 / 证据明细分页）。
 
-### 核心特性
+### 内容逻辑质控结果
 
-- **结构化主流程 + 纯文本兼容流程双通道**：结构化病历保留完整记录块，按诊断/手术/药品三类对象分批并行评价；纯文本输入保留抽取与评价兼容流程，二者提示词与数据流严格隔离。
-- **默认拒绝的隐私最小化**：仅按临床章节白名单投影字段，删除身份联系方式、医务人员姓名、费用及机构行政信息；清洗后自动核验未通过则直接阻止模型调用。
-- **零模型调用的 P0 一致性检查**：本地规则检查性别/年龄一致性、入出院与检查时间顺序、住院天数口径等，输出带 `source_paths` 的结构化问题报告，不掺入医学推断。
-- **原文引用逐字核验与定位**：模型仅返回 `quote` / `relation`，由程序在病历字段中逐字检索并标记 `matched` / `ambiguous` / `not_found`，定位失败不静默改写引文。
-- **严格 JSON Schema 约束输出**：所有模型调用使用 `response_format.type=json_schema`（`strict: true`），返回后再经 Pydantic 校验与目标集合一致性检查。
-- **单条失败隔离与优雅降级**：单条评价失败、引用核验不通过或结构错误时，仅将该条降级为 `unable_to_assess`，不影响其余条目。
+选择“内容逻辑质控”并加载清洗后的样例 `001_MODEL-001.json` 后执行，全程不调用模型（耗时 `0.03 秒`，`/qc/internal-consistency`），返回 12 条记录提示，其中 0 条高优先级、0 条需复核、0 条临床目标；下方表格按规则编号、级别、类别、说明与来源路径逐条列出时间范围等确定性检查结果。
+
+![内容逻辑质控结果](docs/images/ui-consistency-result.png)
+
+> 截图中的样例与结果来自已清洗的本地测试样例，仅用于界面展示，不代表真实患者临床结论。
+
+## 功能概览
+
+| 调试任务 / 接口 | API `mode` | 规则与依据 | 输出 |
+| --- | --- | --- | --- |
+| 内容逻辑质控 `/qc/internal-consistency` | 不调用模型 | 本地隐私清洗 + P0 确定性规则（性别年龄、时间顺序、住院天数等） | `cleaning_summary`、`consistency_report`（含 `rule_id`、`severity`、`source_paths`） |
+| 诊断证据质控 `/qc/diagnosis` | 结构化主流程 | 诊断目标构建 + 模型分批评价 + 本地规范（若有） | `diagnosis_results`，仅返回诊断类结果 |
+| 手术证据质控 `/qc/surgery` | 结构化主流程 | 手术/操作对象映射 + 事件状态与时间上下文 | `surgery_results`，区分已实施/计划/既往 |
+| 药品证据质控 `/qc/medication` | 结构化主流程 | 以具体用药医嘱为单位，不按药名粗暴合并 | `medication_results`，附药品资料引用 |
+| 完整证据质控 `/qc/medical-record` | 结构化主流程 | 诊断 + 手术 + 药品三类并行评价 | 清洗摘要、P0 报告与三类结果完整返回 |
+| 纯文本兼容流程 `/qc/medical-record` | `content` 输入 | 抽取 → 原文引用校验（失败最多纠正一次）→ 按证据编号评价 | 三类结果；抽取或评价失败返回 503，不输出不可靠结论 |
+| 健康检查 `/health` | — | 读取环境配置 | `status`、`llm_configured`、`external_llm_enabled` |
+
+- **结构化主流程**：解开 `structured_result` / `structured_input` 包装 → 本地隐私清洗与自动核验 → P0 检查 → 构建评价目标 → 按类别分批并行调用模型（默认每批 6 个目标、最多 4 路并发）→ 程序逐字定位引文 → 回填响应。
+- **默认拒绝的隐私策略**：仅按临床章节白名单投影字段，删除身份联系方式、医务人员姓名、费用及机构行政信息；清洗核验未通过直接阻止模型调用；`ALLOW_EXTERNAL_LLM` 默认 `false`。
+- **原文可追溯**：模型只返回 `quote` / `relation`，不生成证据路径；程序定位结果为 `matched` / `ambiguous` / `not_found`，非逐字找回仅暴露 `matched_text` 供人工核对，不修改原始引文。
+- **保守降级**：单条评价失败、引用核验不通过或结构错误时，仅该条降级为 `unable_to_assess`，不影响其余条目；无本地适用规范时仅作一般医学知识初筛并标记 `provisional=true`。
+
+## 本地启动与接口概览
+
+运行环境：Python 3.11+、uv、OpenAI 兼容 LLM 服务；模型通过外部 HTTP 调用，无需在本地下载权重。
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+uv sync
+cp .env.example .env
+
+# 终端一：启动 API（默认 127.0.0.1:8010，如需局域网访问可设 API_HOST=0.0.0.0）
+bash start_api.sh
+
+# 终端二：启动 Gradio 页面（默认 0.0.0.0:7865，可通过 MEDICAL_API_BASE_URL 指向后端）
+bash start_ui.sh
+```
+
+使用 pip / venv 时：
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -e . pytest xlrd
+cp .env.example .env
+bash start_api.sh
+bash start_ui.sh
+```
+
+编辑 `.env` 填入模型服务地址与密钥；**仅在取得相应授权后**才将 `ALLOW_EXTERNAL_LLM` 设为 `true`：
+
+| 变量 | 说明 | 示例 |
+| --- | --- | --- |
+| `LLM_BASE_URL` | OpenAI 兼容服务地址 | `https://<llm-host>/v1` |
+| `LLM_API_KEY` | 模型服务密钥（切勿提交 Git） | `sk-******` |
+| `LLM_MODEL` | 模型名称 | `qwen3.8-27b` |
+| `LLM_TIMEOUT_SECONDS` | 单次请求超时（默认 60） | `60` |
+| `ALLOW_EXTERNAL_LLM` | 外部模型调用授权开关（默认 `false`） | `false` |
+| `LLM_MAX_TOKENS` | 最大输出 token（可选） | `2048` |
+| `LLM_ENABLE_THINKING` | 思考模式开关（可选，按模型名适配参数） | `false` |
+| `QC_BATCH_TARGETS` / `QC_MAX_PARALLEL` | 每批目标数与最大并发（默认 6 / 4，上限 20 / 16） | `6` / `4` |
+| `API_HOST` / `API_PORT` | API 监听地址与端口（默认 `127.0.0.1` / `8010`） | — |
+| `MEDICAL_API_BASE_URL` | 前端调用的后端地址 | `http://127.0.0.1:8010` |
+| `GRADIO_SERVER_PORT` | Gradio 端口（默认 `7865`） | `7865` |
+
+服务端提供以下 HTTP 接口：
+
+- `GET /health`：返回服务状态、模型是否配置、外部调用是否已授权。
+- `POST /qc/internal-consistency`：对结构化输入执行清洗与 P0 一致性检查，返回 `cleaning_summary` 与 `consistency_report`。
+- `POST /qc/medical-record`：完整质控，返回诊断、手术/操作、药品三类结果。
+- `POST /qc/diagnosis`：诊断专用兼容接口，仅返回 `diagnosis_results`。
+- `POST /qc/surgery`：手术/操作专用接口。
+- `POST /qc/medication`：药品专用接口。
+
+请求体结构（结构化输入可省略 `content`，`structured_input` 与 `structured_result` 二选一）：
+
+```json
+{
+  "case_id": "DEBUG-001",
+  "record_type": "structured_inpatient_record",
+  "structured_result": { "病史信息": {}, "诊断信息": {}, "用药记录": {}, "手术及操作记录": {}, "出院信息": {} }
+}
+```
+
+```bash
+# 健康检查
+curl http://127.0.0.1:8010/health
+
+# 内容逻辑质控（仅 P0 规则，不调用模型）
+curl -X POST http://127.0.0.1:8010/qc/internal-consistency \
+  -H 'Content-Type: application/json' \
+  --data-binary @case_structured.json
+
+# 完整证据质控（诊断 + 手术 + 药品，需授权模型）
+curl -X POST http://127.0.0.1:8010/qc/medical-record \
+  -H 'Content-Type: application/json' \
+  --data-binary @case_structured.json
+```
 
 ## 数据与隐私说明
 
@@ -59,7 +191,7 @@
 4. **临床信息保留**：临床日期、剂量、检验值与单位不作通配替换；`case_id` 仅用于本地关联，不发送模型。
 5. **自动核验**：清洗后若发现身份残留或临床日期异常丢失，自动核验失败并阻止模型调用；规则无法覆盖的无标签身份仍需受控人工复核。
 
-### 数据目录结构
+### 本地数据目录结构
 
 ```text
 data/                                          # 本地运行数据目录（默认忽略，不提交 Git）
@@ -69,63 +201,6 @@ data/                                          # 本地运行数据目录（默�
 ├── p0_conflict_tests/                         # 人工注入 P0 冲突的测试副本（前端“冲突样例”来源）
 ├── workflow_structured_20_raw/                # 上游结构化工作流原始输出
 └── patient_medicalrecord_2017_06.xls          # 本地源数据，禁止提交或外发
-```
-
-## 整体技术架构
-
-系统采用轻量分层设计：**接口层（FastAPI）** 负责请求校验与路由；**服务层（Service / Block QC）** 负责清洗、规则检查、目标构建、分批评价与结果回填；**支撑模块** 负责模型调用、规范检索、引用定位与前端展示。
-
-```text
-MedicalQuality/
-├── .gitignore                                # 忽略密钥、虚拟环境、本地数据、日志与生成产物
-├── README.md                                 # 项目主页文档
-├── pyproject.toml                            # 项目依赖与 pytest / hatch 配置
-├── uv.lock                                   # uv 锁定的依赖版本
-├── .env.example                              # 模型服务与授权开关配置模板
-├── start_api.sh                              # FastAPI 启动脚本（默认 127.0.0.1:8010）
-├── start_ui.sh                               # Gradio 页面启动脚本（默认 0.0.0.0:7865）
-├── src/clinical_qc/
-│   ├── api.py                                # FastAPI 入口与质控/检查接口
-│   ├── schemas.py                            # 请求、抽取、评价、报告 Pydantic 模型与状态枚举
-│   ├── service.py                            # MedicalRecordQC：清洗、校验、抽取兼容流程与评价编排
-│   ├── block_qc.py                           # 结构化主流程：目标构建、分批并行、引用定位与结果回填
-│   ├── privacy.py                            # 本地隐私清洗与最小化策略（字段白名单 + 叙事替换）
-│   ├── consistency.py                        # P0 确定性一致性检查（不调用模型）
-│   ├── structured_adapter.py                 # 结构化包装解开、source_path 取值与 quote 校验
-│   ├── knowledge.py                          # 本地规范与药品字典检索（含合成标记隔离）
-│   ├── llm.py                                # OpenAI 兼容客户端：strict json_schema、超时与安全报错
-│   ├── prompts.py                            # 结构化主流程提示词（公共规则 + 三类专用规则）
-│   └── legacy_prompts.py                     # 纯文本兼容流程提示词（与主流程隔离）
-├── frontend/
-│   ├── gradio_app.py                         # Gradio 调试与演示页面（仅通过 HTTP 调用后端）
-│   ├── styles.css                            # 页面样式
-│   └── assets/pku-logo.png                   # 页面徽标
-├── scripts/
-│   ├── clean_model_inputs.py                 # 复用隐私策略的批量模型输入清洗 CLI
-│   ├── extract_test_cases.py                 # 从本地源表去标识化抽样（产物仅留本地）
-│   ├── internal_consistency_check.py         # 与 API 同源的本地 P0 检查 CLI
-│   ├── make_p0_conflict_fixtures.py          # 生成逐规则冲突测试副本
-│   ├── verify_p0_conflict_fixtures.py        # 通过本地 API 验证冲突样例命中
-│   ├── generate_contract_examples.py         # 生成三类模型请求/响应契约示例（产物默认忽略）
-│   ├── generate_consistency_html.py          # 生成可读的一致性检查 HTML 报告
-│   └── test_clean_pipeline.py                # 10 例样例的清洗与模型载荷审计脚本
-├── tests/                                    # pytest 离线回归测试（Mock LLM，共 93 项用例函数）
-│   └── fixtures/
-│       ├── patient_records/records.jsonl     # 12 条人工编写的合成病历样例
-│       └── guidelines/                       # 合成规范样例（默认不参与检索）
-└── docs/
-    ├── images/
-    │   ├── ui-overview.png                  # 页面总览截图
-    │   └── ui-consistency-result.png        # 内容逻辑质控结果截图
-    ├── model_contract.md                     # 结构化模型契约与对外响应约定
-    ├── structured_qc_pipeline.md             # 沿一次结构化住院病历请求理解质控接口
-    ├── schemas.md                            # 当前数据模型与数据流说明
-    ├── schemas_legacy.md                     # 早期数据模型说明（历史参考）
-    ├── model_input_cleaning.md               # 模型输入清洗与审计说明
-    ├── privacy_p0_pipeline.md                # 清洗与 P0 一致性接口数据流
-    ├── medication_procedure_schema.md        # 药品、手术对象与 LLM 输入映射
-    ├── structured_outputs.md                 # JSON Schema 请求模式说明
-    └── frontend_debug.md                     # 前端调试与迁移说明
 ```
 
 ## 质控处理流程
@@ -156,7 +231,7 @@ flowchart TD
 
 | 模块路径 | 核心职责 |
 | --- | --- |
-| `src/clinical_qc/api.py` | FastAPI 入口，提供健康检查及病历、诊断、手术、药品、内部一致性 5 个接口 |
+| `src/clinical_qc/api.py` | FastAPI 入口，提供健康检查及病历、诊断、手术、药品、内部一致性接口 |
 | `src/clinical_qc/service.py` | 质控编排器：输入准备、隐私核验、P0 报告、纯文本抽取兼容流程与单条评价降级 |
 | `src/clinical_qc/block_qc.py` | 结构化主流程：评价目标构建、分批并行调度、引文定位、结果回填与待核对提示 |
 | `src/clinical_qc/privacy.py` | 本地隐私清洗：章节白名单、敏感字段删除、叙事身份替换与自动核验 |
@@ -169,91 +244,7 @@ flowchart TD
 | `frontend/gradio_app.py` | Gradio 页面：任务选择、样例加载、结果分栏展示与药品资料查看，仅通过 HTTP 调用后端 |
 | `scripts/clean_model_inputs.py` | 批量清洗 CLI，与接口共用同一隐私实现，输出 `cleaning_report.json` 供本地审计 |
 
-## 快速启动
-
-技术栈：Python 3.11+、FastAPI、Pydantic v2、httpx、uv、OpenAI 兼容 LLM、Gradio。模型通过外部 HTTP 服务调用，无需在本地下载模型权重。
-
-### 方式一：uv 虚拟环境启动（推荐）
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-uv sync
-cp .env.example .env
-
-# 终端一：启动 API（默认 127.0.0.1:8010，如需局域网访问可设 API_HOST=0.0.0.0）
-bash start_api.sh
-
-# 终端二：启动 Gradio 页面（默认 0.0.0.0:7865，可通过 MEDICAL_API_BASE_URL 指向后端）
-bash start_ui.sh
-```
-
-### 方式二：pip / venv 启动
-
-```bash
-python3.11 -m venv .venv
-.venv/bin/python -m pip install -e . pytest xlrd
-cp .env.example .env
-bash start_api.sh
-bash start_ui.sh
-```
-
-### 模型服务配置
-
-编辑 `.env` 填入模型服务地址与密钥；**仅在取得相应授权后**才将 `ALLOW_EXTERNAL_LLM` 设为 `true`：
-
-| 变量 | 说明 | 示例 |
-| --- | --- | --- |
-| `LLM_BASE_URL` | OpenAI 兼容服务地址 | `https://<llm-host>/v1` |
-| `LLM_API_KEY` | 模型服务密钥（切勿提交 Git） | `sk-******` |
-| `LLM_MODEL` | 模型名称 | `qwen3.8-27b` |
-| `LLM_TIMEOUT_SECONDS` | 单次请求超时（默认 60） | `60` |
-| `ALLOW_EXTERNAL_LLM` | 外部模型调用授权开关（默认 `false`） | `false` |
-| `LLM_MAX_TOKENS` | 最大输出 token（可选） | `2048` |
-| `LLM_ENABLE_THINKING` | 思考模式开关（可选，按模型名适配参数） | `false` |
-| `QC_BATCH_TARGETS` / `QC_MAX_PARALLEL` | 每批目标数与最大并发（默认 6 / 4） | `6` / `4` |
-| `API_HOST` / `API_PORT` | API 监听地址与端口（默认 `127.0.0.1` / `8010`） | — |
-| `MEDICAL_API_BASE_URL` | 前端调用的后端地址 | `http://127.0.0.1:8010` |
-| `GRADIO_SERVER_PORT` | Gradio 端口（默认 `7865`） | `7865` |
-
-### HTTP 接口调用示例
-
-```bash
-# 健康检查（返回 llm_configured 与 external_llm_enabled）
-curl http://127.0.0.1:8010/health
-
-# 内容逻辑质控（仅 P0 规则，不调用模型）
-curl -X POST http://127.0.0.1:8010/qc/internal-consistency \
-  -H 'Content-Type: application/json' \
-  --data-binary @case_structured.json
-
-# 完整证据质控（诊断 + 手术 + 药品，需授权模型）
-curl -X POST http://127.0.0.1:8010/qc/medical-record \
-  -H 'Content-Type: application/json' \
-  --data-binary @case_structured.json
-```
-
-请求体结构（结构化输入可省略 `content`，`structured_input` 与 `structured_result` 二选一）：
-
-```json
-{
-  "case_id": "DEBUG-001",
-  "record_type": "structured_inpatient_record",
-  "structured_result": { "病史信息": {}, "诊断信息": {}, "用药记录": {}, "手术及操作记录": {}, "出院信息": {} }
-}
-```
-
-完整接口字段与数据流见 [docs/model_contract.md](docs/model_contract.md)、[docs/schemas.md](docs/schemas.md) 与 [docs/structured_qc_pipeline.md](docs/structured_qc_pipeline.md)。
-
-## 接口说明与输出状态
-
-| 接口 | 说明 | 是否调用模型 |
-| --- | --- | --- |
-| `GET /health` | 返回服务状态、模型是否配置、外部调用是否已授权 | 否 |
-| `POST /qc/internal-consistency` | 对结构化输入执行清洗与 P0 一致性检查，返回 `cleaning_summary` 与 `consistency_report` | 否 |
-| `POST /qc/medical-record` | 完整质控：返回诊断、手术/操作、药品三类结果 | 是（需授权） |
-| `POST /qc/diagnosis` | 诊断专用兼容接口，仅返回 `diagnosis_results` | 是（需授权） |
-| `POST /qc/surgery` | 手术/操作专用接口 | 是（需授权） |
-| `POST /qc/medication` | 药品专用接口 | 是（需授权） |
+## 输出状态说明
 
 - **质控状态（`qc_status`）**：`supported`（关键维度证据充分且无重要冲突）、`contradicted`（存在明确重要反对证据或内部冲突）、`insufficient_evidence`（无明确冲突但关键证据不足）、`unable_to_assess`（存在无法可靠解释的歧义或评价失败降级）。
 - **评价依据（`assessment_basis`）**：`local_guideline_and_general_model_knowledge`（有本地适用规范）或 `general_model_knowledge`（仅一般医学知识）。
@@ -261,21 +252,7 @@ curl -X POST http://127.0.0.1:8010/qc/medical-record \
 - **引用定位状态**：`matched`（唯一命中）、`ambiguous`（多位置候选）、`not_found`（未定位到），未定位不代表临床结论错误，但需人工核对。
 - **P0 报告（`consistency_report.status`）**：`completed` / `not_applicable`（纯文本输入）；“P0 已执行”不等于“P0 全部通过”，报告可包含问题条目。
 
-## 效果说明
-
-### 页面总览
-
-![页面总览](docs/images/ui-overview.png)
-
-左侧为病例输入区（任务选择、样例加载、病例关联号与结构化病历 JSON 编辑），右侧为质控结果区（执行状态、统计指标及内部一致性 / 临床评价 / 诊断质控 / 手术质控 / 药品质控 / 证据明细分页）。
-
-### 内容逻辑质控结果预览
-
-选择“内容逻辑质控”并加载清洗后的样例 `001_MODEL-001.json` 后执行，全程不调用模型（耗时 `0.03 秒`，`/qc/internal-consistency`），返回 12 条记录提示，其中 0 条高优先级、0 条需复核、0 条临床目标；下方表格按规则编号、级别、类别、说明与来源路径逐条列出时间范围等确定性检查结果。
-
-![内容逻辑质控结果](docs/images/ui-consistency-result.png)
-
-> 截图中的样例与结果来自已清洗的本地测试样例，仅用于界面展示，不代表真实患者临床结论。
+完整接口字段与数据流见 [docs/model_contract.md](docs/model_contract.md)、[docs/schemas.md](docs/schemas.md) 与 [docs/structured_qc_pipeline.md](docs/structured_qc_pipeline.md)。
 
 ## 测试
 
