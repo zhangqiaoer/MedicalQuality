@@ -1,11 +1,28 @@
+# OS metadata
+.DS_Store
+
+# Secrets and local configuration
 .env
+
+# Virtual environments and caches
 .venv/
 __pycache__/
-.pytest_cache/
 *.pyc
+.pytest_cache/
+
+# Local runtime data (never commit raw or derived patient data)
+data/
+logs/
+outputs/
+backups/
+
 # Patient source data is sensitive and should never be committed.
 data/*.xls
 data/*.xlsx
 
 # Local patient-derived manual test cases
 data/cases/manual_10_with_dates/
+
+# Generated contract examples (reproducible via scripts/generate_contract_examples.py)
+docs/model_examples/
+docs/model_examples.md

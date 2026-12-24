@@ -1,3 +1,5 @@
-# Patient-record-derived test fixtures
+# 合成测试病历样例
 
-`records.jsonl` contains 12 records sampled locally from `data/patient_medicalrecord_2017_06.xls` using `scripts/extract_test_cases.py`. The fixture generator removes exact patient/visit identifiers, labeled names, contact numbers, identity-like numbers, dates, and labeled addresses; ages stated in the source age column are generalized to broad bands when they appear in the narrative. The source row number and structured patient ID, name, age, and sex fields are not retained. Other clinically relevant narrative details, including sex where present, may remain. Automated masking cannot guarantee removal of every identifying detail, so these fixtures should remain in the approved local environment and be reviewed before sharing. Tests use only Mock LLMs and never send these fixtures to a model endpoint.
+`records.jsonl` 包含 12 条**人工编写的虚构出院记录**，仅用于验证纯文本兼容接口（`POST /qc/medical-record`、`POST /qc/diagnosis`）的离线流程。所有患者信息、检查结果与诊疗经过均为合成内容，不来源于任何真实病历或原始数据表。
+
+测试仅使用 Mock LLM，不会将这些样例发送至模型服务。若需要基于本地真实数据抽样做回归，可使用 `scripts/extract_test_cases.py` 在受控环境内自行生成，并将产物保留在本地，不要提交到代码仓库。
