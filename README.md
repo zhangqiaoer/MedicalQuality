@@ -17,6 +17,7 @@
 - [快速启动](#快速启动)
 - [接口说明与调用示例](#接口说明与调用示例)
 - [输出状态说明](#输出状态说明)
+- [效果说明](#效果说明)
 - [测试](#测试)
 - [引用与声明](#引用与声明)
 
@@ -113,6 +114,9 @@ MedicalQuality/
 │       ├── patient_records/records.jsonl     # 12 条人工编写的合成病历样例
 │       └── guidelines/                       # 合成规范样例（默认不参与检索）
 └── docs/
+    ├── images/
+    │   ├── ui-overview.png                  # 页面总览截图
+    │   └── ui-consistency-result.png        # 内容逻辑质控结果截图
     ├── model_contract.md                     # 结构化模型契约与对外响应约定
     ├── structured_qc_pipeline.md             # 沿一次结构化住院病历请求理解质控接口
     ├── schemas.md                            # 当前数据模型与数据流说明
@@ -256,6 +260,22 @@ curl -X POST http://127.0.0.1:8010/qc/medical-record \
 - **评价范围（`evaluation_scope`）**：`current_encounter` / `out_of_current_encounter` / `unknown`，既往手术等事件不当作本次住院已实施。
 - **引用定位状态**：`matched`（唯一命中）、`ambiguous`（多位置候选）、`not_found`（未定位到），未定位不代表临床结论错误，但需人工核对。
 - **P0 报告（`consistency_report.status`）**：`completed` / `not_applicable`（纯文本输入）；“P0 已执行”不等于“P0 全部通过”，报告可包含问题条目。
+
+## 效果说明
+
+### 页面总览
+
+![页面总览](docs/images/ui-overview.png)
+
+左侧为病例输入区（任务选择、样例加载、病例关联号与结构化病历 JSON 编辑），右侧为质控结果区（执行状态、统计指标及内部一致性 / 临床评价 / 诊断质控 / 手术质控 / 药品质控 / 证据明细分页）。
+
+### 内容逻辑质控结果预览
+
+选择“内容逻辑质控”并加载清洗后的样例 `001_MODEL-001.json` 后执行，全程不调用模型（耗时 `0.03 秒`，`/qc/internal-consistency`），返回 12 条记录提示，其中 0 条高优先级、0 条需复核、0 条临床目标；下方表格按规则编号、级别、类别、说明与来源路径逐条列出时间范围等确定性检查结果。
+
+![内容逻辑质控结果](docs/images/ui-consistency-result.png)
+
+> 截图中的样例与结果来自已清洗的本地测试样例，仅用于界面展示，不代表真实患者临床结论。
 
 ## 测试
 
