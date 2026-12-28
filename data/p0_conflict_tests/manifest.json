@@ -1,0 +1,62 @@
+[
+  {
+    "file": "C01_T-001.json",
+    "rule_id": "T-001",
+    "description": "出院时间早于入院时间",
+    "source_sample": "001_MODEL-001.json"
+  },
+  {
+    "file": "C02_T-002.json",
+    "rule_id": "T-002",
+    "description": "实际住院天数与入出院日期差不符",
+    "source_sample": "002_MODEL-002.json"
+  },
+  {
+    "file": "C03_T-003.json",
+    "rule_id": "T-003",
+    "description": "检查时间早于申请时间",
+    "source_sample": "003_MODEL-003.json"
+  },
+  {
+    "file": "C04_T-005.json",
+    "rule_id": "T-005",
+    "description": "用药开始时间早于入院时间",
+    "source_sample": "004_MODEL-004.json"
+  },
+  {
+    "file": "C05_T-007.json",
+    "rule_id": "T-007",
+    "description": "用药结束时间早于开始时间",
+    "source_sample": "005_MODEL-005.json"
+  },
+  {
+    "file": "C06_F-001.json",
+    "rule_id": "F-001",
+    "description": "抢救成功次数大于抢救次数",
+    "source_sample": "006_MODEL-006.json"
+  },
+  {
+    "file": "C07_F-002.json",
+    "rule_id": "F-002",
+    "description": "死亡离院但仍有再住院计划",
+    "source_sample": "007_MODEL-007.json"
+  },
+  {
+    "file": "C08_F-003.json",
+    "rule_id": "F-003",
+    "description": "死亡离院但出院情况写好转出院",
+    "source_sample": "008_MODEL-008.json"
+  },
+  {
+    "file": "C09_B-003.json",
+    "rule_id": "B-003",
+    "description": "性别为男但月经史有明确月经事件",
+    "source_sample": "009_MODEL-009.json"
+  },
+  {
+    "file": "C10_B-004.json",
+    "rule_id": "B-004",
+    "description": "周岁年龄与不足一周岁月龄同时有值",
+    "source_sample": "010_MODEL-010.json"
+  }
+]

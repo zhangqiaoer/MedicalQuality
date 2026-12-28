@@ -1,0 +1,257 @@
+{
+  "count": 10,
+  "all_automated_checks_passed": true,
+  "scope": "Local deterministic minimisation; unknown unlabelled identities require human review.",
+  "records": [
+    {
+      "case_id": "MODEL-001",
+      "output_file": "001_MODEL-001.json",
+      "input_sha256": "0ce8f2cbc65364d40bebf87f43f5cb9a754a5479b7936d19921978530e0eeaaa",
+      "replacement_counts": {
+        "known_identity": 2,
+        "labelled": 0,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 52,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-002",
+      "output_file": "002_MODEL-002.json",
+      "input_sha256": "1e4fd24db18babc5579d02e37c5eb943f93b02047c0b00e27224185d0f63e9d4",
+      "replacement_counts": {
+        "known_identity": 5,
+        "labelled": 0,
+        "phone": 1,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 57,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-003",
+      "output_file": "003_MODEL-003.json",
+      "input_sha256": "16bc509e3bb55a4e82c1bd3a5199817925e5eb11069f6c9a1b495b0f870f08b6",
+      "replacement_counts": {
+        "known_identity": 3,
+        "labelled": 1,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 63,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-004",
+      "output_file": "004_MODEL-004.json",
+      "input_sha256": "2289b5217f1443b3849b5333ba68af63626709ad396ef0e3bb5cd830b56c8f7e",
+      "replacement_counts": {
+        "known_identity": 4,
+        "labelled": 1,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 26,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-005",
+      "output_file": "005_MODEL-005.json",
+      "input_sha256": "f84b1351b91705888d3938ae1941e874758506cce07445e70e15e1b7da0a9837",
+      "replacement_counts": {
+        "known_identity": 2,
+        "labelled": 0,
+        "phone": 2,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 34,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-006",
+      "output_file": "006_MODEL-006.json",
+      "input_sha256": "55fc0ae91a2d0cc24c2ecb9899fcf863e943e0e0bea9b0629528a524da0fda20",
+      "replacement_counts": {
+        "known_identity": 8,
+        "labelled": 2,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 1
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 27,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-007",
+      "output_file": "007_MODEL-007.json",
+      "input_sha256": "7efc7fdc12a2e7064eb537d70d4c67248663b31318cc81587cc45f83a748f452",
+      "replacement_counts": {
+        "known_identity": 5,
+        "labelled": 0,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 1
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 31,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-008",
+      "output_file": "008_MODEL-008.json",
+      "input_sha256": "6109a9e0481ec736817dfe8e6d35d8294d711c81a7622892f797e207aea4cea6",
+      "replacement_counts": {
+        "known_identity": 7,
+        "labelled": 0,
+        "phone": 1,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 49,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-009",
+      "output_file": "009_MODEL-009.json",
+      "input_sha256": "aefae4ac37a2e181dbea673333c57939f8b39908234ebe48c27cb04f28f5432d",
+      "replacement_counts": {
+        "known_identity": 4,
+        "labelled": 0,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 33,
+      "automated_checks_passed": true
+    },
+    {
+      "case_id": "MODEL-010",
+      "output_file": "010_MODEL-010.json",
+      "input_sha256": "25e2a80f30c03c284bb7f20bf4ee86ea51195a89c64f6730b061beacc02ed7e7",
+      "replacement_counts": {
+        "known_identity": 8,
+        "labelled": 0,
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "known_identity_residuals": 0,
+      "pattern_residuals": {
+        "phone": 0,
+        "identity": 0,
+        "email": 0,
+        "address": 0,
+        "staff_signature": 0
+      },
+      "clinical_dates_preserved": true,
+      "retained_date_occurrences": 94,
+      "automated_checks_passed": true
+    }
+  ]
+}

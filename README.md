@@ -19,6 +19,10 @@ MedicalQuality/
 ├── .env.example                                    模型服务地址、密钥与外部调用授权开关模板
 ├── start_api.sh                                    FastAPI 启动脚本（默认 127.0.0.1:8010）
 ├── start_ui.sh                                     Gradio 页面启动脚本（默认 0.0.0.0:7865）
+├── Dockerfile                                      仅打包 uv 运行环境依赖（代码挂载运行）
+├── docker-compose.yml                              编排 api (8010) 与 ui (7865) 容器服务
+├── docker_start.sh                                 一键构建、启停与导出镜像包脚本
+├── .dockerignore                                   镜像构建忽略配置
 ├── src/clinical_qc/
 │   ├── api.py                                      FastAPI 入口与 6 个质控/检查接口
 │   ├── schemas.py                                  请求、抽取、评价、报告 Pydantic 模型与状态枚举
@@ -45,30 +49,21 @@ MedicalQuality/
 │   ├── generate_consistency_html.py                生成可读的一致性检查 HTML 报告
 │   └── test_clean_pipeline.py                      10 例样例的清洗与模型载荷审计脚本
 ├── tests/
-│   ├── test_*.py                                   pytest 离线回归测试（Mock LLM，共 93 项用例函数）
+│   ├── test_*.py                                   pytest 离线回归测试（Mock LLM，共 107 项用例）
 │   └── fixtures/
 │       ├── patient_records/records.jsonl           12 条人工编写的合成病历样例
 │       └── guidelines/                             合成规范样例（默认不参与检索）
-└── docs/
-    ├── images/
-    │   ├── ui-overview.png                         页面总览截图
-    │   └── ui-consistency-result.png               内容逻辑质控结果截图
-    ├── model_contract.md                           结构化模型契约与对外响应约定
-    ├── structured_qc_pipeline.md                   沿一次结构化住院病历请求理解质控接口
-    ├── schemas.md                                  当前数据模型与数据流说明
-    ├── schemas_legacy.md                           早期数据模型说明（历史参考）
-    ├── model_input_cleaning.md                     模型输入清洗与审计说明
-    ├── privacy_p0_pipeline.md                      清洗与 P0 一致性接口数据流
-    ├── medication_procedure_schema.md              药品、手术对象与 LLM 输入映射
-    ├── structured_outputs.md                       JSON Schema 请求模式说明
-    └── frontend_debug.md                           前端调试与迁移说明
+├── data/
+│   ├── model_inputs_clean_complete10_20261030/     清洗后的测试样例（10 例，供 Gradio 加载）
+│   └── p0_conflict_tests/                          人工注入冲突测试副本（10 例，验证 P0 规则）
+└── assets/images/                                  README 接口与界面展示截图
 ```
 
 ## 界面预览
 
 ### 页面总览
 
-![页面总览](docs/images/ui-overview.png)
+![页面总览](assets/images/ui-overview.png)
 
 左侧为病例输入区（任务选择、样例加载、病例关联号与结构化病历 JSON 编辑），右侧为质控结果区（执行状态、统计指标及内部一致性 / 临床评价 / 诊断质控 / 手术质控 / 药品质控 / 证据明细分页）。
 
@@ -76,49 +71,49 @@ MedicalQuality/
 
 选择“内容逻辑质控”并加载清洗后的样例 `001_MODEL-001.json` 后执行，全程不调用模型（耗时 `0.03 秒`，`/qc/internal-consistency`），返回 12 条记录提示，其中 0 条高优先级、0 条需复核、0 条临床目标；下方表格按规则编号、级别、类别、说明与来源路径逐条列出时间范围等确定性检查结果。
 
-![内容逻辑质控结果](docs/images/ui-consistency-result.png)
+![内容逻辑质控结果](assets/images/ui-consistency-result.png)
 
 ### 1. 内容逻辑质控（`/qc/internal-consistency`）
 
 无需调用大模型即可在本地完成隐私清洗与 P0 确定性规则核查（示例耗时 `0.05 秒`）。返回记录提示总数及「内部一致性」明细表（如 `T-005` 时间范围提示），并精确给出每条提示对应的病历 `来源路径`。
 
-![内容逻辑质控](docs/images/qc-internal-consistency.jpg)
+![内容逻辑质控](assets/images/qc-internal-consistency.jpg)
 
 ### 2. 诊断证据质控（`/qc/diagnosis`）
 
 针对病历中的每项临床诊断（`D001`–`D005`）逐一检索病历上下文与指标证据，给出 `supported`（证据充分）或 `insufficient_evidence`（证据不足）判定，并输出完整的临床依据说明。
 
-![诊断证据质控](docs/images/qc-diagnosis.jpg)
+![诊断证据质控](assets/images/qc-diagnosis.jpg)
 
 展开查看每条诊断的详细依据（如影像学改变、既往病史、CRP/HbA1c 等实验室指标，以及证据不足的具体原因）：
 
-![诊断质控依据详情](docs/images/qc-diagnosis-detail.png)
+![诊断质控依据详情](assets/images/qc-diagnosis-detail.png)
 
 ### 3. 手术证据质控（`/qc/surgery`）
 
 识别并审核病历中的手术及操作项目（如 `S001` `EMR(经肠镜大块粘膜切除术) + APC氩气烧灼处理`），结合术前评估、手术记录与病史给出 `supported` 判定及依据。
 
-![手术证据质控](docs/images/qc-surgery.jpg)
+![手术证据质控](assets/images/qc-surgery.jpg)
 
 ### 4. 药品证据质控与说明书溯源（`/qc/medication`）
 
 以具体用药医嘱为单位审核适应症、用法用量与禁忌症，表格展示模型判断、模型原始依据、模型原始建议、模型待核对项、候选数，并提供可交互的「模型原始引用药品名」按钮。
 
-![药品证据质控](docs/images/qc-medication.jpg)
+![药品证据质控](assets/images/qc-medication.jpg)
 
 点击引用药名或通过下拉框选择候选（`MED-` 编号），可在下方直接查看完整药品说明书原文（英文名、适应症、注意事项、禁忌症、用法用量、制剂与规格）及知识库来源与版本：
 
-![药品知识库原文追溯](docs/images/qc-medication-doc.png)
+![药品知识库原文追溯](assets/images/qc-medication-doc.png)
 
 ### 5. 完整证据质控与证据明细溯源（`/qc/medical-record`）
 
 端到端联合执行规则检查与诊断、手术、药品三类并行评价，在「临床评价」标签页统一汇总全部临床目标（如示例共 7 项）的判定结果与核心依据：
 
-![完整证据质控](docs/images/qc-medical-record.jpg)
+![完整证据质控](assets/images/qc-medical-record.jpg)
 
 切换至「证据明细」标签页，可逐条查看每个临床对象与病历原文片段的关联关系（`supports` / `context`）、`来源路径`（如 `手术及操作记录[0].手术经过`、`病程记录[3].病情描述`、`检查检验记录[4].检查结果`）及原文摘录，实现全链路可追溯：
 
-![证据明细溯源](docs/images/qc-evidence-detail.jpg)
+![证据明细溯源](assets/images/qc-evidence-detail.jpg)
 
 > 截图中的样例与结果来自已清洗的本地测试样例，仅用于界面与接口功能展示，不代表真实患者临床结论。
 
@@ -294,12 +289,11 @@ flowchart TD
 - **引用定位状态**：`matched`（唯一命中）、`ambiguous`（多位置候选）、`not_found`（未定位到），未定位不代表临床结论错误，但需人工核对。
 - **P0 报告（`consistency_report.status`）**：`completed` / `not_applicable`（纯文本输入）；“P0 已执行”不等于“P0 全部通过”，报告可包含问题条目。
 
-完整接口字段与数据流见 [docs/model_contract.md](docs/model_contract.md)、[docs/schemas.md](docs/schemas.md) 与 [docs/structured_qc_pipeline.md](docs/structured_qc_pipeline.md)。
 
 ## 测试
 
 ```bash
-uv run pytest
+uv run python -m pytest
 ```
 
 测试全部使用本地 Mock LLM，不需要模型密钥或网络；合成病历样例与合成规范样例不会发送至任何模型服务。
