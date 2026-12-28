@@ -267,3 +267,65 @@ uv run pytest
 - **医疗免责声明**：本系统输出仅为基于模型一般医学知识与本地规范条文的**初步辅助质控建议**，所有结论均标记 `provisional=true`，不构成正式临床诊断、治疗或处方审核依据，必须由医生、外科医生或药师结合完整病历与适用规范复核。药品评价不能替代处方审核、药师核对或患者用药指令，系统不给出可直接执行的停药、换药或调量指令。
 - **隐私与合规声明**：真实病历属于敏感数据，默认禁止外发；仅在取得相应授权并完成去标识化与受控复核后，方可将病例提交至外部模型服务。仓库内不存放真实病历、密钥与本地运行产物。
 - **规范时效声明**：使用历史病例时应注意医学规范的时间适用性；当前仓库未装载人工核实的完整规范库，缺少本地规范时仅作保守初筛并明确标注依据。
+
+---
+
+## Docker 部署与跨机器迁移
+
+参考 `Text-to-ICD` 和 `copy-graph-query` 的部署方式：**镜像只包含运行环境依赖，业务代码通过挂载方式提供**（不打入镜像）。迁移到新机器时，只需携带「镜像包 + 项目代码 + `.env` + 启动脚本」即可直接启动。
+
+### 1. 文件说明
+
+| 文件 | 说明 |
+|---|---|
+| `Dockerfile` | 基于 `python:3.11-slim`（可通过 `BASE_IMAGE` 覆盖），使用 `uv` 配合 `pyproject.toml` + `uv.lock` 安装锁定依赖（`--frozen --no-dev --no-install-project`），设置 `PYTHONPATH=/app/src` |
+| `.dockerignore` | 构建时忽略 `.venv`、`.env`、`data`、`logs`、`outputs`、`backups`、`tests` 等 |
+| `docker-compose.yml` | 定义 `api`（`8010`）和 `ui`（`7865`）两个服务，镜像 `medical-qualityV1:env`；`./src` 与 `./frontend` 以只读挂载（`:ro`）进入容器，`./data`、`./logs`、`./outputs` 持久化挂载 |
+| `docker_start.sh` | 一键管理脚本（`build` / `up` / `down` / `restart` / `logs` / `status` / `save`） |
+
+### 2. 构建环境镜像
+
+```bash
+# 默认使用 python:3.11-slim + 清华源
+bash docker_start.sh build
+
+# 如需使用离线基础镜像（例如 /data/juronghui/saved_images/python3.14-slim.tar）：
+docker load -i /data/juronghui/saved_images/python3.14-slim.tar
+BASE_IMAGE=python:3.14-slim bash docker_start.sh build
+```
+
+### 3. 启动与管理服务
+
+确保当前目录已配置 `.env`（可参考 `.env.example`）：
+
+```bash
+# 启动 API (8010) 和 Gradio UI (7865)
+bash docker_start.sh up
+
+# 查看状态 / 日志
+bash docker_start.sh status
+bash docker_start.sh logs
+
+# 重启 / 停止
+bash docker_start.sh restart
+bash docker_start.sh down
+```
+
+启动后访问地址：
+- API 接口：`http://<服务器IP>:8010`（健康检查：`GET /health`）
+- Gradio 页面：`http://<服务器IP>:7865`
+
+### 4. 跨机器迁移
+
+在**源机器**导出环境镜像：
+
+```bash
+bash docker_start.sh save medical-qualityV1-env.tar
+```
+
+将镜像包与项目代码目录（含 `src/`、`frontend/`、`docker-compose.yml`、`docker_start.sh`、`Dockerfile`、`pyproject.toml`、`uv.lock`、`.env`）复制到**目标机器**同一目录，执行：
+
+```bash
+docker load -i medical-qualityV1-env.tar
+bash docker_start.sh up
+```

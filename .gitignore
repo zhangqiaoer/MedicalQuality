@@ -16,6 +16,14 @@ logs/
 outputs/
 backups/
 
+# Non-runtime / development files & docs
+docs/
+scripts/
+tests/
+AGENTS.md
+batch_workflow_structuring.py
+convert_and_structure_medical.py
+
 # Patient source data is sensitive and should never be committed.
 data/*.xls
 data/*.xlsx

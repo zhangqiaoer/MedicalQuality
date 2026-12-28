@@ -1,0 +1,57 @@
+services:
+  api:
+    image: ${MQ_IMAGE:-medical-qualityV1:env}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-python:3.11-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+    container_name: medical-qualityV1-api
+    ports:
+      - "${API_PORT:-8010}:8010"
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app/src
+    volumes:
+      # Code mounted read-only (not baked into image)
+      - ./src:/app/src:ro
+      - ./frontend:/app/frontend:ro
+      # Runtime data, logs, and outputs
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./outputs:/app/outputs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  ui:
+    image: ${MQ_IMAGE:-medical-qualityV1:env}
+    container_name: medical-qualityV1-ui
+    command: ["python", "-m", "frontend.gradio_app"]
+    ports:
+      - "${UI_PORT:-7865}:7865"
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app/src
+      MEDICAL_API_BASE_URL: http://api:8010
+      GRADIO_SERVER_NAME: 0.0.0.0
+      GRADIO_SERVER_PORT: "7865"
+      GRADIO_ANALYTICS_ENABLED: "False"
+    volumes:
+      - ./src:/app/src:ro
+      - ./frontend:/app/frontend:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

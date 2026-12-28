@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+data
+logs
+outputs
+backups
+tests
+__pycache__
+.pytest_cache
+*.md
