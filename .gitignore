@@ -17,7 +17,8 @@ outputs/
 backups/
 
 # Non-runtime / development files & docs
-docs/
+docs/*
+!docs/images/
 scripts/
 tests/
 AGENTS.md

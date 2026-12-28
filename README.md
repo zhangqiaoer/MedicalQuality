@@ -78,7 +78,49 @@ MedicalQuality/
 
 ![内容逻辑质控结果](docs/images/ui-consistency-result.png)
 
-> 截图中的样例与结果来自已清洗的本地测试样例，仅用于界面展示，不代表真实患者临床结论。
+### 1. 内容逻辑质控（`/qc/internal-consistency`）
+
+无需调用大模型即可在本地完成隐私清洗与 P0 确定性规则核查（示例耗时 `0.05 秒`）。返回记录提示总数及「内部一致性」明细表（如 `T-005` 时间范围提示），并精确给出每条提示对应的病历 `来源路径`。
+
+![内容逻辑质控](docs/images/qc-internal-consistency.jpg)
+
+### 2. 诊断证据质控（`/qc/diagnosis`）
+
+针对病历中的每项临床诊断（`D001`–`D005`）逐一检索病历上下文与指标证据，给出 `supported`（证据充分）或 `insufficient_evidence`（证据不足）判定，并输出完整的临床依据说明。
+
+![诊断证据质控](docs/images/qc-diagnosis.jpg)
+
+展开查看每条诊断的详细依据（如影像学改变、既往病史、CRP/HbA1c 等实验室指标，以及证据不足的具体原因）：
+
+![诊断质控依据详情](docs/images/qc-diagnosis-detail.png)
+
+### 3. 手术证据质控（`/qc/surgery`）
+
+识别并审核病历中的手术及操作项目（如 `S001` `EMR(经肠镜大块粘膜切除术) + APC氩气烧灼处理`），结合术前评估、手术记录与病史给出 `supported` 判定及依据。
+
+![手术证据质控](docs/images/qc-surgery.jpg)
+
+### 4. 药品证据质控与说明书溯源（`/qc/medication`）
+
+以具体用药医嘱为单位审核适应症、用法用量与禁忌症，表格展示模型判断、模型原始依据、模型原始建议、模型待核对项、候选数，并提供可交互的「模型原始引用药品名」按钮。
+
+![药品证据质控](docs/images/qc-medication.jpg)
+
+点击引用药名或通过下拉框选择候选（`MED-` 编号），可在下方直接查看完整药品说明书原文（英文名、适应症、注意事项、禁忌症、用法用量、制剂与规格）及知识库来源与版本：
+
+![药品知识库原文追溯](docs/images/qc-medication-doc.png)
+
+### 5. 完整证据质控与证据明细溯源（`/qc/medical-record`）
+
+端到端联合执行规则检查与诊断、手术、药品三类并行评价，在「临床评价」标签页统一汇总全部临床目标（如示例共 7 项）的判定结果与核心依据：
+
+![完整证据质控](docs/images/qc-medical-record.jpg)
+
+切换至「证据明细」标签页，可逐条查看每个临床对象与病历原文片段的关联关系（`supports` / `context`）、`来源路径`（如 `手术及操作记录[0].手术经过`、`病程记录[3].病情描述`、`检查检验记录[4].检查结果`）及原文摘录，实现全链路可追溯：
+
+![证据明细溯源](docs/images/qc-evidence-detail.jpg)
+
+> 截图中的样例与结果来自已清洗的本地测试样例，仅用于界面与接口功能展示，不代表真实患者临床结论。
 
 ## 功能概览
 
@@ -280,7 +322,7 @@ uv run pytest
 |---|---|
 | `Dockerfile` | 基于 `python:3.11-slim`（可通过 `BASE_IMAGE` 覆盖），使用 `uv` 配合 `pyproject.toml` + `uv.lock` 安装锁定依赖（`--frozen --no-dev --no-install-project`），设置 `PYTHONPATH=/app/src` |
 | `.dockerignore` | 构建时忽略 `.venv`、`.env`、`data`、`logs`、`outputs`、`backups`、`tests` 等 |
-| `docker-compose.yml` | 定义 `api`（`8010`）和 `ui`（`7865`）两个服务，镜像 `medical-qualityV1:env`；`./src` 与 `./frontend` 以只读挂载（`:ro`）进入容器，`./data`、`./logs`、`./outputs` 持久化挂载 |
+| `docker-compose.yml` | 定义 `api`（`8010`）和 `ui`（`7865`）两个服务，镜像 `medical-qualityv1:env`；`./src` 与 `./frontend` 以只读挂载（`:ro`）进入容器，`./data`、`./logs`、`./outputs` 持久化挂载 |
 | `docker_start.sh` | 一键管理脚本（`build` / `up` / `down` / `restart` / `logs` / `status` / `save`） |
 
 ### 2. 构建环境镜像
@@ -320,12 +362,12 @@ bash docker_start.sh down
 在**源机器**导出环境镜像：
 
 ```bash
-bash docker_start.sh save medical-qualityV1-env.tar
+bash docker_start.sh save medical-qualityv1-env.tar
 ```
 
 将镜像包与项目代码目录（含 `src/`、`frontend/`、`docker-compose.yml`、`docker_start.sh`、`Dockerfile`、`pyproject.toml`、`uv.lock`、`.env`）复制到**目标机器**同一目录，执行：
 
 ```bash
-docker load -i medical-qualityV1-env.tar
+docker load -i medical-qualityv1-env.tar
 bash docker_start.sh up
 ```

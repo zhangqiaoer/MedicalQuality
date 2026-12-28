@@ -4,7 +4,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 mkdir -p data logs outputs
 
-IMAGE_NAME="${MQ_IMAGE:-medical-qualityV1:env}"
+IMAGE_NAME="${MQ_IMAGE:-medical-qualityv1:env}"
 ACTION="${1:-up}"
 
 case "$ACTION" in
@@ -30,7 +30,7 @@ case "$ACTION" in
     docker compose ps
     ;;
   save)
-    OUT="${2:-medical-qualityV1-env.tar}"
+    OUT="${2:-medical-qualityv1-env.tar}"
     docker save -o "$OUT" "$IMAGE_NAME"
     ls -lh "$OUT"
     ;;
